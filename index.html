@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DropPilot — Meesho → eBay Assistant</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:Inter,Arial,sans-serif;background:#f5f7fb;color:#172033}
+header{background:#111827;color:#fff;padding:22px 18px}header h1{margin:0;font-size:25px}header p{margin:6px 0 0;color:#cbd5e1;font-size:14px}
+main{max-width:1000px;margin:20px auto;padding:0 14px}.grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.card{background:#fff;border-radius:16px;padding:18px;box-shadow:0 5px 22px #0000000d;margin-bottom:16px}
+h2{font-size:18px;margin:0 0 14px}.row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+label{font-size:12px;font-weight:700;color:#526078;display:block;margin:10px 0 5px}
+input,textarea,button,select{width:100%;border:1px solid #d9dfeb;border-radius:10px;padding:11px;font:inherit}
+textarea{min-height:115px;resize:vertical}button{background:#2563eb;color:white;border:0;font-weight:700;cursor:pointer;margin-top:12px}button.secondary{background:#eef2ff;color:#1d4ed8}button.danger{background:#fee2e2;color:#b91c1c}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.stat{background:#f8fafc;border-radius:12px;padding:14px}.stat b{display:block;font-size:20px;margin-top:5px}
+#profit{color:#15803d}.small{font-size:12px;color:#64748b}.order{border:1px solid #e2e8f0;border-radius:12px;padding:12px;margin-top:10px}.order strong{display:block}.pill{display:inline-block;background:#ecfdf5;color:#047857;border-radius:999px;padding:4px 8px;font-size:11px;margin-top:6px}
+@media(max-width:720px){.grid{grid-template-columns:1fr}.row{grid-template-columns:1fr}.stats{grid-template-columns:1fr 1fr}}
+</style>
+</head>
+<body>
+<header><h1>DropPilot</h1><p>Meesho → eBay Dropshipping Assistant</p></header>
+<main>
+<div class="grid">
+<section class="card">
+<h2>🛍️ Product & Listing</h2>
+<label>Meesho Product URL</label>
+<input id="url" placeholder="https://www.meesho.com/...">
+<label>Product Name</label>
+<input id="name" placeholder="Example: Premium LED Lamp">
+<div class="row">
+<div><label>Meesho Cost (₹)</label><input id="cost" type="number" value="300"></div>
+<div><label>eBay Selling Price (₹)</label><input id="sell" type="number" value="599"></div>
+</div>
+<label>eBay Listing Title</label>
+<input id="title" placeholder="SEO-friendly eBay title">
+<label>Description</label>
+<textarea id="desc" placeholder="Product description..."></textarea>
+<button onclick="generate()">Generate Listing</button>
+<button class="secondary" onclick="copyListing()">Copy Listing Text</button>
+<p class="small">Note: This tool does not automatically scrape or publish to eBay. Enter/use only information you are permitted to use.</p>
+</section>
+
+<section class="card">
+<h2>💰 Profit Calculator</h2>
+<div class="row">
+<div><label>eBay Fee (%)</label><input id="fee" type="number" value="13"></div>
+<div><label>Other Cost (₹)</label><input id="other" type="number" value="0"></div>
+</div>
+<div class="stats" style="margin-top:14px">
+<div class="stat">Sale Price<b id="saleOut">₹0</b></div>
+<div class="stat">Total Cost<b id="costOut">₹0</b></div>
+<div class="stat">Profit<b id="profit">₹0</b></div>
+</div>
+<button onclick="calc()">Calculate Profit</button>
+</section>
+</div>
+
+<section class="card">
+<h2>📦 Order Tracker</h2>
+<div class="row">
+<input id="orderProduct" placeholder="Product / Order name">
+<select id="status"><option>New</option><option>Ordered</option><option>Shipped</option><option>Delivered</option></select>
+</div>
+<button onclick="addOrder()">Add Order</button>
+<div id="orders"></div>
+</section>
+
+<section class="card">
+<h2>📈 Dashboard</h2>
+<div class="stats">
+<div class="stat">Orders<b id="orderCount">0</b></div>
+<div class="stat">Revenue<b id="revenue">₹0</b></div>
+<div class="stat">Estimated Profit<b id="dashProfit">₹0</b></div>
+</div>
+<button class="danger" onclick="clearAll()">Clear Saved Data</button>
+</section>
+</main>
+
+<script>
+const $=id=>document.getElementById(id);
+let orders=JSON.parse(localStorage.getItem('dp_orders')||'[]');
+
+function calc(){
+ const s=+$('sell').value||0,c=+$('cost').value||0,f=+$('fee').value||0,o=+$('other').value||0;
+ const fee=s*f/100,total=c+fee+o,p=s-total;
+ $('saleOut').textContent='₹'+s.toFixed(2);$('costOut').textContent='₹'+total.toFixed(2);$('profit').textContent='₹'+p.toFixed(2);
+ localStorage.setItem('dp_current',JSON.stringify({s,c,f,o,p,total}));
+ updateDash();
+}
+function generate(){
+ const n=$('name').value.trim()||'Product';
+ $('title').value=(n+' | New | Fast Shipping').slice(0,80);
+ $('desc').value=`${n}\\n\\nCondition: New\\n\\nFeatures:\\n• Quality product\\n• Easy to use\\n• Suitable for everyday use\\n\\nPlease check the product details before ordering.`;
+ calc();
+ saveCurrent();
+}
+function saveCurrent(){localStorage.setItem('dp_current',JSON.stringify({name:$('name').value,url:$('url').value,title:$('title').value,desc:$('desc').value}));}
+function copyListing(){
+ const text=`${$('title').value}\\n\\n${$('desc').value}\\n\\nPrice: ₹${$('sell').value}`;
+ navigator.clipboard?.writeText(text); alert('Listing text copied!');
+}
+function addOrder(){
+ const n=$('orderProduct').value.trim(); if(!n)return;
+ orders.push({n,status:$('status').value,date:new Date().toLocaleDateString()});
+ localStorage.setItem('dp_orders',JSON.stringify(orders));$('orderProduct').value='';renderOrders();
+}
+function renderOrders(){
+ $('orders').innerHTML=orders.map((x,i)=>`<div class="order"><strong>${escapeHtml(x.n)}</strong><span class="pill">${x.status}</span><div class="small">${x.date}</div><button class="danger" onclick="removeOrder(${i})">Remove</button></div>`).join('');
+ $('orderCount').textContent=orders.length;
+ updateDash();
+}
+function removeOrder(i){orders.splice(i,1);localStorage.setItem('dp_orders',JSON.stringify(orders));renderOrders();}
+function updateDash(){
+ const d=JSON.parse(localStorage.getItem('dp_current')||'{}'),rev=+d.s||0,pr=+d.p||0;
+ $('revenue').textContent='₹'+(rev*orders.length).toFixed(2);
+ $('dashProfit').textContent='₹'+(pr*orders.length).toFixed(2);
+}
+function escapeHtml(s){return s.replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[m]));}
+renderOrders();calc();
+</script>
+</body>
+</html>
